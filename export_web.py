@@ -10,7 +10,7 @@ from main import generate,cfg
 from products import SPECS
 from reference_scene import MODES,PALETTES
 REBUILD_ALL = True # False preserves your manually edited existing tagged scene
-PREPARE_ONLY = False # True selects export objects without writing files
+PREPARE_ONLY = True # True selects export objects without writing files
 if REBUILD_ALL:generate(True)
 objects=[o for o in bpy.context.scene.objects if 'flp_group' in o]
 if not objects:raise RuntimeError('No tagged objects; build the scene first.')
