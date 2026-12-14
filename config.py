@@ -1,0 +1,20 @@
+# Reference-inspired Florida holiday scene. All distances in meters unless named.
+SCENE_STYLE = 'HOLIDAY' # NONE / HOLIDAY / EVERYDAY / LANDSCAPE / PERMANENT / FULL_SHOWCASE
+COLOR_THEME = 'WARM_WHITE' # WARM_WHITE / PURE_WHITE / CHAMPAGNE / CANDY_CANE / MULTICOLOR
+C9_SPACING_IN = 9 # 6 to 12 inches, center to center
+EMISSION = 44 # brighter holiday emitters for the corrected reference-style scene
+REAL_C9_LIGHTS = True # False for lighter export
+C9_RENDER_POWER = 1.6 # stronger nearby illumination for visible roofline lighting
+TIME_OF_DAY = 'DUSK' # DAY / DUSK / NIGHT
+ENGINE = 'CYCLES' # CYCLES / BLENDER_EEVEE
+SAMPLES = 256
+PREVIEW_SAMPLES = 48
+RESOLUTION = (1920,1080)
+RESOLUTION_PERCENT = 75
+GRASS_BLADES = 42000
+SEED = 41
+GLOW_ENABLED = True
+GLOW_THRESHOLD = 1.0
+SAVE_BLEND = False
+RENDER_IMAGE = False
+EXPORT_FORMATS = ('GLB','GLTF_SEPARATE')
