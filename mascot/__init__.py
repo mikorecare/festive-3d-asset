@@ -1,0 +1,1 @@
+"""Independent Festivo character generator."""

@@ -52,23 +52,110 @@ def install_products(cfg,m,lines,shrubs,active):
             ((1.15,-5.30,.10),(1.15,-.20,.10)),
             ((1.30,-3.40,.10),(7.99,-3.40,.10)),
             ((7.99,-3.40,.10),(7.99,-.20,.10))])
+    # Use an independent RNG and keep the original downstream random sequence.
+    wreath_rng=random.Random(cfg.SEED+24050)
+    x,y,z=0,-.72,3.04
     if active('WREATH'):
-        col=collection('WREATH');x,y,z=0,-.72,3.04;R=.215
-        mark(curve('Galvanized wreath frame',[(x+.182*math.cos(i*math.tau/120),y,z+.182*math.sin(i*math.tau/120)) for i in range(121)],.008,nickel,col),'WREATH')
-        for i in range(320):
-            a=i*math.tau/320;rad=rng.uniform(.12,.26);p=Vector((x+rad*math.cos(a),y+rng.uniform(-.040,.040),z+rad*math.sin(a)));tip=p+Vector((.052*math.cos(a+rng.uniform(-.4,.4)),-.022,.052*math.sin(a+rng.uniform(-.4,.4))));mark(rod('PVC tip',p,tip,.012+rng.random()*.004,m['leaf'][i%3],col,6),'WREATH')
-        # inner foliage for fuller, more realistic wreath volume
-        for i in range(110):
-            a=i*math.tau/110;rad=rng.uniform(.08,.16);p=Vector((x+rad*math.cos(a),y+rng.uniform(-.028,.028),z+rad*math.sin(a)));tip=p+Vector((.030*math.cos(a),-.015,.030*math.sin(a)));mark(rod('Inner PVC tip',p,tip,.010,m['leaf'][(i+1)%3],col,6),'WREATH')
-        pts=[(x+R*math.cos(i*math.tau/50),y-.07,z+R*math.sin(i*math.tau/50)) for i in range(50)];mark(bulb_mesh('50 wreath LEDs',pts,.005,[warm],col),'WREATH','EMITTER')
+        col=collection('WREATH'); fid='WREATH_0001'
+        # Open wire-frame wreath: no solid torus or visible green filler.
+        center=Vector((x,y,z)); v=[]; f=[]; ids=[]
+        greens=[material('Sequoia needle '+str(i),c,.79) for i,c in enumerate([
+            (.025,.095,.018),(.038,.145,.026),(.065,.205,.035),(.10,.265,.055)])]
+        def needle(base,tip,width,mi):
+            d=tip-base
+            if d.length<1e-6:return
+            d.normalize();u=d.cross(Vector((0,1,0)))
+            if u.length<1e-6:u=d.cross(Vector((1,0,0)))
+            u.normalize();w=d.cross(u).normalized();mid=base.lerp(tip,.30);k=len(v)
+            v.extend([base,mid+u*width,mid+w*width*.48,mid-u*width,mid-w*width*.48,tip])
+            for j in range(4):
+                aa=k+1+j;bb=k+1+(j+1)%4
+                f.extend([(k,bb,aa),(aa,bb,k+5)]);ids.extend([mi,mi])
+        def clipped(p):
+            delta=Vector((p.x-x,0,p.z-z));r=delta.length
+            if r<.0762 or r>.3048:
+                p=Vector((x,p.y,z))+delta.normalized()*max(.0762,min(.3048,r))
+            return p
+        # 40 angular stations, five staggered sprays per station.
+        # Cross-section layers fill the front, outer and inner edges with
+        # actual overlapping evergreen foliage, including the silhouette.
+        for i in range(200):
+            layer=i%5; station=i//5
+            a=math.tau*(station+layer*.20)/40+wreath_rng.uniform(-.028,.028)
+            radial=Vector((math.cos(a),0,math.sin(a)))
+            tang=Vector((-math.sin(a),0,math.cos(a)))
+            forward=Vector((0,-1,0))
+            # (base radius, front depth, radial direction, forward direction)
+            rr,depth,dr,df=[(.188,.008,1,.25),(.186,.018,-1,.25),(.165,.026,-.50,.87),(.215,.020,.57,.81),(.190,-.018,.18,.94)][layer]
+            base=center+radial*(rr+wreath_rng.uniform(-.009,.009))+forward*depth
+            direction=(radial*dr+forward*df+tang*wreath_rng.uniform(.22,.50)).normalized()
+            length=wreath_rng.uniform(.078,.105)
+            end=clipped(base+direction*length)
+            needle(base,end,.0025,0)
+            u=direction.cross(tang).normalized(); w=direction.cross(u).normalized()
+            # Dense needles around every stem, with irregular lengths and twist.
+            for j in range(30):
+                t=.10+.84*(j//3)/9
+                stem=base.lerp(end,t)
+                phi=j*2.399963+wreath_rng.uniform(-.22,.22)
+                spread=u*math.cos(phi)+w*math.sin(phi)
+                nd=(direction*.55+spread*.83).normalized()
+                tip=clipped(stem+nd*wreath_rng.uniform(.027,.044)*(1-.42*t))
+                needle(stem,tip,wreath_rng.uniform(.0015,.0027),wreath_rng.choices(range(4),[2,5,5,2])[0])
+        foliage=mark(mesh('Sequoia fir 200 dense branch sprays',v,f,None,col),'WREATH',fid=fid)
+        for mat in greens:foliage.data.materials.append(mat)
+        for face,mi in zip(foliage.data.polygons,ids):face.material_index=mi
+        # Separate visible LED mesh, placed ahead of the foliage surface.
+        pts=[]
+        for i in range(50):
+            a=math.tau*(i+wreath_rng.uniform(-.30,.30))/50
+            rr=wreath_rng.uniform(.137,.257)
+            pts.append((x+rr*math.cos(a),y-wreath_rng.uniform(.125,.145),z+rr*math.sin(a)))
+        mark(bulb_mesh('50 wreath LEDs',pts,.006,[warm],col),'WREATH','EMITTER',fid)
+        # Preserve downstream randomness from V5's previous wreath generation.
+        for _ in range(320*5+110*2):rng.random()
     if active('BOW'):
-        col=collection('BOW');x,y,z=0,-.82,3.25
+        col=collection('BOW');fid='BOW_0001';bx,by,bz=x,y-.152,z+.222
+        red=material('Nylon ribbon red',(.48,.008,.018),.68)
+        # Ribbon is a flat, thickened fabric strip with gold on both long edges.
+        def ribbon(name,centers,widths):
+            verts=[];faces=[];mi=[]
+            for j,(p,width) in enumerate(zip(centers,widths)):
+                d=centers[min(j+1,len(centers)-1)]-centers[max(0,j-1)]
+                lateral=Vector((-d.z,0,d.x))
+                if lateral.length<1e-8:lateral=Vector((1,0,0))
+                lateral.normalize()
+                # Four across-width vertices create narrow integral gold borders.
+                for u in (-.5,-.44,.44,.5):
+                    q=p+lateral*(width*u)+Vector((0,-.003*(1-4*u*u),0))
+                    verts.append(q)
+            for j in range(len(centers)-1):
+                for k in range(3):
+                    a=j*4+k;faces.append((a,a+1,a+5,a+4));mi.append(1 if k!=1 else 0)
+            # Solidify gives the fabric two visible sides and a thin physical edge.
+            o=mark(mesh(name,verts,faces,None,col),'BOW',fid=fid)
+            o.data.materials.append(red);o.data.materials.append(gold)
+            for face,k in zip(o.data.polygons,mi):face.material_index=k
+            mod=o.modifiers.new('Nylon fabric thickness','SOLIDIFY');mod.thickness=.0012
+            return o
+        # Four full folded loops, two per side, pinched into the center knot.
         for side in (-1,1):
             for upper in (-1,1):
-                pts=[(x,y,z),(x+side*.105,y-.035,z+upper*.065),(x+side*.15,y,z+upper*.025),(x+side*.07,y+.018,z),(x,y,z)]
-                mark(curve('Nylon ribbon loop',pts,.026,m['red'],col),'BOW');mark(curve('Gold ribbon edge',[(a,b-.018,c+.018) for a,b,c in pts],.003,gold,col),'BOW')
-            mark(mesh('Ribbon tail',[(x+side*.01,y,z),(x+side*.055,y,z),(x+side*.10,y-.03,z-.17),(x+side*.055,y-.035,z-.14),(x+side*.025,y-.02,z-.18)],[(0,1,2,3,4)],m['red'],col),'BOW')
-        mark(sphere('Bow knot',(x,y-.03,z),(.035,.026,.04),m['red'],col),'BOW')
+                centers=[];widths=[]
+                for j in range(33):
+                    t=j/32;s=math.sin(math.pi*t)
+                    centers.append(Vector((bx+side*.142*s,by-.010-.025*s-.032*math.sin(math.tau*t),bz+upper*.068*s+.034*math.sin(math.tau*t))))
+                    widths.append(.018+.036*s**.65)
+                ribbon('Folded nylon bow loop',centers,widths)
+        # Flowing tapered tails follow the upper sides of the wreath, not the door.
+        for side in (-1,1):
+            centers=[];widths=[]
+            for j in range(21):
+                t=j/20
+                centers.append(Vector((bx+side*(.022+.095*t+.013*math.sin(math.pi*t)),by-.012-.019*math.sin(math.pi*t),bz-.014-.155*t)))
+                widths.append(.030+.020*math.sin(math.pi*t/2))
+            ribbon('Draped gold edged ribbon tail',centers,widths)
+        ribbon('Gathered nylon center wrap',[Vector((bx,by-.040-.012*math.sin(math.pi*j/8),bz-.025+.050*j/8)) for j in range(9)],[.036+.009*math.sin(math.pi*j/8) for j in range(9)])
     if active('MINI'):
         col=collection('MINI'); # 15 sets, 51 lamps per 17 ft nominal run, 4 inch pitch
         for i in range(15):

@@ -41,9 +41,34 @@ def build_scene(cfg,all_systems=False):
         B('Entry stone pillar',(x,-.27,1.95),(.47,.65,3.9),stone)
         for j in range(19):
             for k in range(2):B('Stacked stone',(x+(k-.5)*.21,-.61,.105+j*.2),(.20,.06,.175),material('Stone variation '+str((j+k)%4),(.11+.025*((j+k)%4),.12+.025*((j+k)%4),.13+.025*((j+k)%4))),.008)
-    B('Entry door frame',(0,.46,1.42),(1.85,.15,2.7),black)
-    for x in (-.43,.43):
-        B('Double glass door',(x,.35,1.43),(.77,.08,2.45),glass,.01);B('Door vertical rail',(x,.29,1.43),(.045,.04,2.45),black);B('Door handle',(x*.26,.23,1.25),(.035,.06,.34),m['metal'])
+    # Open doorway: fixed jambs and header, no solid panel behind the leaves.
+    for x in (-.875,.875):
+        B('Entry door jamb',(x,.46,1.42),(.10,.15,2.70),black,.008)
+    B('Entry door header',(0,.46,2.72),(1.85,.15,.10),black,.008)
+    B('Entry threshold',(0,.46,.105),(1.85,.26,.05),trim,.006)
+    B('Recess floor',(0,1.04,.035),(1.9,1.08,.07),trim)
+    for side, x in (('LEFT',-.43),('RIGHT',.43)):
+        sign = -1 if side == 'LEFT' else 1
+        hinge = bpy.data.objects.new('FLP_DOOR_'+side+'_HINGE',None)
+        c.objects.link(hinge)
+        hinge.location=(sign*.815,.35,.205)
+        hinge.empty_display_type='PLAIN_AXES'; hinge.empty_display_size=.18
+        tag(hinge,'BASE','DOOR_HINGE')
+        hinge['flp_door_id']=side
+        hinge['flp_open_angle_deg']=-sign*85.0
+        hinge['flp_closed_angle_deg']=0.0
+        hinge['flp_rotation_axis_gltf']='Y'
+        hinge['flp_controllable']=True
+        parts=[B('Double glass door '+side,(x,.35,1.43),(.77,.08,2.45),glass,.01),
+               B('Door vertical rail '+side,(x,.29,1.43),(.045,.04,2.45),black),
+               B('Door handle '+side,(x*.26,.23,1.25),(.035,.06,.34),m['metal'])]
+        bpy.context.view_layer.update()
+        for part in parts:
+            world=part.matrix_world.copy()
+            part.parent=hinge
+            part.matrix_world=world
+            tag(part,'BASE','DOOR_PANEL')
+            part['flp_door_id']=side
     pts=[(1.12*math.cos(math.pi*i/32),-.65,2.75+.64*math.sin(math.pi*i/32)) for i in range(33)];curve('Entry arch trim',pts,.085,trim,c)
     B('Picture window surround',(4.4,-.08,1.72),(4.65,.16,2.15),trim,.02);B('Picture window frame',(4.4,-.18,1.72),(4.37,.12,1.9),black)
     for i in range(4):
